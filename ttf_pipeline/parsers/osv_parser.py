@@ -58,7 +58,7 @@ def extract_cvss(data: Dict[str, Any]) -> Tuple[Optional[float], Optional[str]]:
 
 def parse_osv_record(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     vuln_id = data.get("id")
-    if not vuln_id:
+    if not vuln_id or data.get("withdrawn"):
         return []
 
     published_at = data.get("published")
