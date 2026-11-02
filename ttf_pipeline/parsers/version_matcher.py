@@ -8,6 +8,7 @@ def select_best_fixed_version(
     if not fixed_versions or not pypi_versions:
         return None, None
 
+    pypi_versions = {v: date for v, date in pypi_versions.items() if date}
     candidate_versions = [v for v in fixed_versions if v in pypi_versions]
     if not candidate_versions:
         pypi_lower_map = {k.lower(): k for k in pypi_versions}
