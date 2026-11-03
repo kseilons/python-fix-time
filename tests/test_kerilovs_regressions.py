@@ -16,3 +16,13 @@ def osv_record(**extra):
 def test_withdrawn_advisory_is_not_included_in_dataset():
     assert parse_osv_record(osv_record(withdrawn='2026-01-01T00:00:00Z')) == []
     assert len(parse_osv_record(osv_record())) == 1
+
+
+def test_git_commit_hash_is_not_used_as_pypi_fixed_version():
+    record = osv_record()
+    record['affected'][0]['ranges'] = [
+        {'type': 'GIT', 'events': [{'fixed': 'a' * 40}]},
+        {'type': 'ECOSYSTEM', 'events': [{'fixed': '1.2'}]},
+        {'type': 'SEMVER', 'events': [{'fixed': '2.0.0'}]},
+    ]
+    assert parse_osv_record(record)[0]['fixed_versions'] == ['1.2', '2.0.0']

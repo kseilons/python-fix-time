@@ -90,7 +90,7 @@ def parse_osv_record(data: Dict[str, Any]) -> List[Dict[str, Any]]:
         ranges = aff.get("ranges", [])
         if isinstance(ranges, list):
             for r in ranges:
-                if isinstance(r, dict):
+                if isinstance(r, dict) and r.get("type") != "GIT":
                     events = r.get("events", [])
                     if isinstance(events, list):
                         for ev in events:
