@@ -15,3 +15,14 @@ from ttf_pipeline.pipeline.ttf_builder import build_ttf_dataset
 def test_fixed_version_without_timestamp_does_not_hide_dated_release():
     assert select_best_fixed_version(['1.0', '2.0'], {'1.0': None, '2.0': '2026-01-02'}) == ('2.0', '2026-01-02')
     assert select_best_fixed_version(['1.0'], {'1.0': ''}) == (None, None)
+
+
+@pytest.mark.parametrize('fixed,releases,expected', [
+    (['1.0'], {'1.0.0': 'date'}, '1.0.0'),
+    (['v1.0'], {'1.0': 'date'}, '1.0'),
+    (['2.0', '1.0'], {'2.0': 'later', '1.0.0': 'earlier'}, '1.0.0'),
+    (['1.0RC1'], {'1.0rc1': 'date'}, '1.0rc1'),
+    (['release-final'], {'RELEASE-FINAL': 'date'}, 'RELEASE-FINAL'),
+])
+def test_equivalent_version_spellings(fixed, releases, expected):
+    assert select_best_fixed_version(fixed, releases) == (expected, releases[expected])

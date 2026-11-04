@@ -9,12 +9,24 @@ def select_best_fixed_version(
         return None, None
 
     pypi_versions = {v: date for v, date in pypi_versions.items() if date}
-    candidate_versions = [v for v in fixed_versions if v in pypi_versions]
-    if not candidate_versions:
-        pypi_lower_map = {k.lower(): k for k in pypi_versions}
-        candidate_versions = [
-            pypi_lower_map[v.lower()] for v in fixed_versions if v.lower() in pypi_lower_map
-        ]
+    pypi_lower_map = {key.lower(): key for key in pypi_versions}
+    normalized_versions = {}
+    for key in pypi_versions:
+        try:
+            normalized_versions.setdefault(Version(key), key)
+        except InvalidVersion:
+            continue
+
+    candidate_versions = []
+    for fixed in fixed_versions:
+        candidate = fixed if fixed in pypi_versions else pypi_lower_map.get(fixed.lower())
+        if candidate is None:
+            try:
+                candidate = normalized_versions.get(Version(fixed))
+            except InvalidVersion:
+                continue
+        if candidate is not None and candidate not in candidate_versions:
+            candidate_versions.append(candidate)
 
     if not candidate_versions:
         return None, None
