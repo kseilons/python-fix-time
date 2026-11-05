@@ -26,3 +26,9 @@ def test_git_commit_hash_is_not_used_as_pypi_fixed_version():
         {'type': 'SEMVER', 'events': [{'fixed': '2.0.0'}]},
     ]
     assert parse_osv_record(record)[0]['fixed_versions'] == ['1.2', '2.0.0']
+
+
+def test_empty_osv_directory_preserves_dataframe_schema(tmp_path):
+    frame = parse_osv_directory(tmp_path)
+    assert frame.empty
+    assert list(frame.columns) == ['vuln_id', 'package_name', 'published_at', 'modified_at', 'cwes', 'cvss_score', 'cvss_vector', 'fixed_versions']

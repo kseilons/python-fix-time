@@ -10,6 +10,10 @@ from ttf_pipeline.utils.logging_utils import setup_logger
 
 logger = setup_logger("osv_parser")
 CWE_PATTERN = re.compile(r"CWE-\d+", re.IGNORECASE)
+OSV_COLUMNS = [
+    "vuln_id", "package_name", "published_at", "modified_at",
+    "cwes", "cvss_score", "cvss_vector", "fixed_versions",
+]
 
 
 def extract_cwes(data: Dict[str, Any]) -> List[str]:
@@ -129,7 +133,7 @@ def parse_osv_directory(source_dir: Path) -> pd.DataFrame:
         except Exception:
             continue
 
-    df = pd.DataFrame(all_records)
+    df = pd.DataFrame(all_records, columns=OSV_COLUMNS)
     if not df.empty:
         df["published_at"] = pd.to_datetime(df["published_at"], format="mixed", errors="coerce", utc=True)
         df["modified_at"] = pd.to_datetime(df["modified_at"], format="mixed", errors="coerce", utc=True)
