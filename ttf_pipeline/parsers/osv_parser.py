@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
+from packaging.utils import canonicalize_name
 from tqdm import tqdm
 
 from ttf_pipeline.utils.logging_utils import setup_logger
@@ -106,7 +107,7 @@ def parse_osv_record(data: Dict[str, Any]) -> List[Dict[str, Any]]:
         parsed_records.append(
             {
                 "vuln_id": vuln_id,
-                "package_name": pkg_name.strip().lower(),
+                "package_name": canonicalize_name(pkg_name.strip()),
                 "published_at": published_at,
                 "modified_at": modified_at,
                 "cwes": cwes,

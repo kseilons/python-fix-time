@@ -26,3 +26,8 @@ def test_fixed_version_without_timestamp_does_not_hide_dated_release():
 ])
 def test_equivalent_version_spellings(fixed, releases, expected):
     assert select_best_fixed_version(fixed, releases) == (expected, releases[expected])
+
+
+def test_osv_normalizes_package_separators():
+    data = {'id': 'TEST-1', 'affected': [{'package': {'name': ' My__Package.Name ', 'ecosystem': 'PyPI'}}]}
+    assert parse_osv_record(data)[0]['package_name'] == 'my-package-name'
