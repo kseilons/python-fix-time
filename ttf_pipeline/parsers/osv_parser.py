@@ -121,7 +121,11 @@ def parse_osv_record(data: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 
 def parse_osv_directory(source_dir: Path) -> pd.DataFrame:
-    json_files = list(source_dir.glob("*.json"))
+    if not source_dir.exists():
+        raise FileNotFoundError(f"OSV source directory does not exist: {source_dir}")
+    if not source_dir.is_dir():
+        raise NotADirectoryError(f"OSV source is not a directory: {source_dir}")
+    json_files = sorted(source_dir.glob("*.json"))
     logger.info("Parsing %d OSV files in %s", len(json_files), source_dir)
 
     all_records = []

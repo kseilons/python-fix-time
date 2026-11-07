@@ -32,3 +32,15 @@ def test_empty_osv_directory_preserves_dataframe_schema(tmp_path):
     frame = parse_osv_directory(tmp_path)
     assert frame.empty
     assert list(frame.columns) == ['vuln_id', 'package_name', 'published_at', 'modified_at', 'cwes', 'cvss_score', 'cvss_vector', 'fixed_versions']
+
+
+def test_missing_osv_source_is_reported(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        parse_osv_directory(tmp_path / 'missing')
+
+
+def test_osv_source_must_be_a_directory(tmp_path):
+    source = tmp_path / 'file.json'
+    source.write_text('{}')
+    with pytest.raises(NotADirectoryError):
+        parse_osv_directory(source)
