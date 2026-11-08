@@ -31,3 +31,11 @@ def test_equivalent_version_spellings(fixed, releases, expected):
 def test_osv_normalizes_package_separators():
     data = {'id': 'TEST-1', 'affected': [{'package': {'name': ' My__Package.Name ', 'ecosystem': 'PyPI'}}]}
     assert parse_osv_record(data)[0]['package_name'] == 'my-package-name'
+
+
+def test_pypi_cache_uses_canonical_package_name(tmp_path):
+    client = PyPIClient(cache_dir=tmp_path)
+    assert client._get_cache_path('My__Package.Name') == client._get_cache_path('my-package-name')
+    (tmp_path / 'My__Package.Name.json').write_text(json.dumps({'releases': {'1.0': [{'upload_time': '2026-01-01'}]}}))
+    assert client.load_cached_releases_map() == {'my-package-name': {'1.0': '2026-01-01'}}
+    assert client._get_cache_path('../package').parent == tmp_path

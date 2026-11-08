@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
+from packaging.utils import canonicalize_name
 from tqdm import tqdm
 
 from ttf_pipeline.config import (
@@ -38,7 +39,7 @@ class PyPIClient:
         self.session.headers.update({"User-Agent": user_agent})
 
     def _get_cache_path(self, package_name: str) -> Path:
-        safe_name = package_name.strip().lower().replace("/", "_").replace("\\", "_")
+        safe_name = canonicalize_name(package_name.strip()).replace("/", "_").replace("\\", "_")
         return self.cache_dir / f"{safe_name}.json"
 
     def get_package_json(self, package_name: str) -> Optional[Dict[str, Any]]:
@@ -99,7 +100,7 @@ class PyPIClient:
         result: Dict[str, Dict[str, str]] = {}
 
         for fpath in self.cache_dir.glob("*.json"):
-            pkg_name = fpath.stem.lower()
+            pkg_name = canonicalize_name(fpath.stem)
             try:
                 with open(fpath, "r", encoding="utf-8") as f:
                     data = json.load(f)
