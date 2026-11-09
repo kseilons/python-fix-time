@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Dict
 
 import pandas as pd
+from packaging.utils import canonicalize_name
 from tqdm import tqdm
 
 from ttf_pipeline.config import TTF_DATASET_PARQUET_PATH
@@ -16,17 +17,17 @@ def build_ttf_dataset(
     pypi_releases_cache: Dict[str, Dict[str, str]],
     output_path: Path = TTF_DATASET_PARQUET_PATH,
 ) -> pd.DataFrame:
+    normalized_cache = {}
+    for package, releases in pypi_releases_cache.items():
+        normalized_cache.setdefault(canonicalize_name(package.strip()), {}).update(releases)
     matched_versions = []
     fixed_release_dates = []
 
     for _, row in tqdm(osv_df.iterrows(), total=len(osv_df), desc="Calculating TTF"):
-        pkg = str(row["package_name"]).lower()
+        pkg = canonicalize_name(str(row["package_name"]).strip())
         fixed_vers = list(row.get("fixed_versions", []))
 
-        pkg_releases = pypi_releases_cache.get(pkg, {})
-        if not pkg_releases:
-            pkg_alt = pkg.replace("-", "_") if "-" in pkg else pkg.replace("_", "-")
-            pkg_releases = pypi_releases_cache.get(pkg_alt, {})
+        pkg_releases = normalized_cache.get(pkg, {})
 
         best_ver, best_date = select_best_fixed_version(fixed_vers, pkg_releases)
         matched_versions.append(best_ver)

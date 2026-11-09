@@ -39,3 +39,11 @@ def test_pypi_cache_uses_canonical_package_name(tmp_path):
     (tmp_path / 'My__Package.Name.json').write_text(json.dumps({'releases': {'1.0': [{'upload_time': '2026-01-01'}]}}))
     assert client.load_cached_releases_map() == {'my-package-name': {'1.0': '2026-01-01'}}
     assert client._get_cache_path('../package').parent == tmp_path
+
+
+def test_ttf_matches_legacy_cache_package_spelling(tmp_path):
+    osv = pd.DataFrame([{'vuln_id': 'TEST-1', 'package_name': 'my-package-name', 'fixed_versions': ['1.0'], 'published_at': '2026-01-01T00:00:00Z', 'modified_at': '2026-01-01T00:00:00Z'}])
+    result = build_ttf_dataset(osv, {'My__Package.Name': {'1.0': '2026-01-03T00:00:00Z'}}, tmp_path / 'ttf.parquet')
+    assert result.loc[0, 'matched_fixed_version'] == '1.0'
+    assert result.loc[0, 'ttf_days'] == 2.0
+    assert (tmp_path / 'ttf.csv').exists()
