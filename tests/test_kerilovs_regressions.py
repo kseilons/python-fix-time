@@ -44,3 +44,12 @@ def test_osv_source_must_be_a_directory(tmp_path):
     source.write_text('{}')
     with pytest.raises(NotADirectoryError):
         parse_osv_directory(source)
+
+
+def test_empty_ttf_input_writes_readable_empty_outputs(tmp_path):
+    output = tmp_path / 'empty.parquet'
+    result = build_ttf_dataset(pd.DataFrame(), {}, output)
+    assert result.empty
+    assert {'vuln_id', 'package_name', 'ttf_days', 'matched_fixed_version'} <= set(result.columns)
+    assert pd.read_parquet(output).empty
+    assert pd.read_csv(output.with_suffix('.csv')).empty

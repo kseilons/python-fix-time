@@ -6,6 +6,7 @@ from packaging.utils import canonicalize_name
 from tqdm import tqdm
 
 from ttf_pipeline.config import TTF_DATASET_PARQUET_PATH
+from ttf_pipeline.parsers.osv_parser import OSV_COLUMNS
 from ttf_pipeline.parsers.version_matcher import select_best_fixed_version
 from ttf_pipeline.utils.logging_utils import setup_logger
 
@@ -17,6 +18,8 @@ def build_ttf_dataset(
     pypi_releases_cache: Dict[str, Dict[str, str]],
     output_path: Path = TTF_DATASET_PARQUET_PATH,
 ) -> pd.DataFrame:
+    if osv_df.empty:
+        osv_df = osv_df.reindex(columns=OSV_COLUMNS)
     normalized_cache = {}
     for package, releases in pypi_releases_cache.items():
         normalized_cache.setdefault(canonicalize_name(package.strip()), {}).update(releases)
