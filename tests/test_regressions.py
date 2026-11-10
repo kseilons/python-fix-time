@@ -47,3 +47,22 @@ def test_ttf_matches_legacy_cache_package_spelling(tmp_path):
     assert result.loc[0, 'matched_fixed_version'] == '1.0'
     assert result.loc[0, 'ttf_days'] == 2.0
     assert (tmp_path / 'ttf.csv').exists()
+
+
+@pytest.mark.parametrize('references', [None, 'invalid', [None, {'url': None}, {'url': 42}, {'url': 'https://example.test/CWE-79'}]])
+def test_cwe_extraction_tolerates_malformed_references(references):
+    data = {'references': references, 'summary': 'CWE-89'}
+    expected = ['CWE-79', 'CWE-89'] if isinstance(references, list) else ['CWE-89']
+    assert extract_cwes(data) == expected
+
+
+def test_osv_skips_invalid_package_and_fixed_version_types():
+    data = {'id': 'TEST-1', 'affected': [
+        {'package': {'name': 123, 'ecosystem': 'PyPI'}},
+        {'package': {'name': 'bad', 'ecosystem': 123}},
+        {'package': {'name': '   ', 'ecosystem': 'PyPI'}},
+        {'package': {'name': 'good', 'ecosystem': 'PyPI'}, 'ranges': [{'events': [{'fixed': 42}, {'fixed': '1.0'}]}]},
+    ]}
+    records = parse_osv_record(data)
+    assert len(records) == 1
+    assert records[0]['fixed_versions'] == ['1.0']

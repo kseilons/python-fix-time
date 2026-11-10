@@ -28,10 +28,13 @@ def extract_cwes(data: Dict[str, Any]) -> List[str]:
                 if isinstance(cwe, str) and cwe.strip():
                     cwes.add(cwe.strip().upper())
 
-    for ref in data.get("references", []):
+    references = data.get("references")
+    if not isinstance(references, list):
+        references = []
+    for ref in references:
         if isinstance(ref, dict):
             url = ref.get("url", "")
-            for m in CWE_PATTERN.findall(url):
+            for m in CWE_PATTERN.findall(url if isinstance(url, str) else ""):
                 cwes.add(m.upper())
 
     summary = data.get("summary", "") or ""
@@ -88,7 +91,11 @@ def parse_osv_record(data: Dict[str, Any]) -> List[Dict[str, Any]]:
         pkg_name = pkg_info.get("name")
         pkg_eco = pkg_info.get("ecosystem", "")
 
-        if not pkg_name or (pkg_eco and pkg_eco.lower() != "pypi"):
+        if (
+            not isinstance(pkg_name, str)
+            or not pkg_name.strip()
+            or (pkg_eco and (not isinstance(pkg_eco, str) or pkg_eco.lower() != "pypi"))
+        ):
             continue
 
         fixed_versions = []
@@ -101,7 +108,7 @@ def parse_osv_record(data: Dict[str, Any]) -> List[Dict[str, Any]]:
                         for ev in events:
                             if isinstance(ev, dict) and "fixed" in ev:
                                 f_ver = ev["fixed"]
-                                if f_ver and f_ver not in fixed_versions:
+                                if isinstance(f_ver, str) and f_ver.strip() and f_ver not in fixed_versions:
                                     fixed_versions.append(f_ver)
 
         parsed_records.append(
