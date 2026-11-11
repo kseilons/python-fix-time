@@ -53,3 +53,14 @@ def test_empty_ttf_input_writes_readable_empty_outputs(tmp_path):
     assert {'vuln_id', 'package_name', 'ttf_days', 'matched_fixed_version'} <= set(result.columns)
     assert pd.read_parquet(output).empty
     assert pd.read_csv(output.with_suffix('.csv')).empty
+
+
+@pytest.mark.parametrize('fixed,expected', [(None, None), (float('nan'), None), (pd.NA, None), ('1.0', '1.0'), (['1.0'], '1.0'), (pd.Series(['1.0']).to_numpy(), '1.0')])
+def test_ttf_accepts_nullable_fixed_versions(tmp_path, fixed, expected):
+    source = pd.DataFrame([{'vuln_id': 'TEST-1', 'package_name': 'example', 'published_at': '2026-01-01', 'modified_at': '2026-01-01', 'fixed_versions': fixed}])
+    result = build_ttf_dataset(source, {'example': {'1.0': '2026-01-03'}}, tmp_path / 'ttf.parquet')
+    if expected is None:
+        assert pd.isna(result.loc[0, 'matched_fixed_version'])
+    else:
+        assert result.loc[0, 'matched_fixed_version'] == expected
+        assert result.loc[0, 'ttf_days'] == 2.0

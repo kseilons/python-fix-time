@@ -28,7 +28,14 @@ def build_ttf_dataset(
 
     for _, row in tqdm(osv_df.iterrows(), total=len(osv_df), desc="Calculating TTF"):
         pkg = canonicalize_name(str(row["package_name"]).strip())
-        fixed_vers = list(row.get("fixed_versions", []))
+        fixed_vers = row.get("fixed_versions", [])
+        if isinstance(fixed_vers, str):
+            fixed_vers = [fixed_vers]
+        else:
+            try:
+                fixed_vers = list(fixed_vers)
+            except TypeError:
+                fixed_vers = []
 
         pkg_releases = normalized_cache.get(pkg, {})
 
