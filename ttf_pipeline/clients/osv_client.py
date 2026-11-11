@@ -1,4 +1,5 @@
 import zipfile
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 
 import requests
@@ -15,22 +16,25 @@ def download_osv_archive(url: str = OSV_PYPI_URL, dest_path: Path = OSV_ZIP_PATH
     logger.info("Downloading OSV archive from %s to %s", url, dest_path)
 
     response = requests.get(url, stream=True, timeout=60)
-    response.raise_for_status()
-
-    total_size = int(response.headers.get("content-length", 0))
-    chunk_size = 1024 * 1024
-
-    with open(dest_path, "wb") as f, tqdm(
-        desc="OSV Archive Download",
-        total=total_size,
-        unit="B",
-        unit_scale=True,
-        unit_divisor=1024,
-    ) as pbar:
-        for chunk in response.iter_content(chunk_size=chunk_size):
-            if chunk:
-                f.write(chunk)
-                pbar.update(len(chunk))
+    temporary_path = None
+    try:
+        response.raise_for_status()
+        total_size = int(response.headers.get("content-length", 0))
+        with NamedTemporaryFile(dir=dest_path.parent, prefix=dest_path.name + ".", delete=False) as f:
+            temporary_path = Path(f.name)
+            with tqdm(
+                desc="OSV Archive Download", total=total_size, unit="B",
+                unit_scale=True, unit_divisor=1024,
+            ) as pbar:
+                for chunk in response.iter_content(chunk_size=1024 * 1024):
+                    if chunk:
+                        f.write(chunk)
+                        pbar.update(len(chunk))
+        temporary_path.replace(dest_path)
+    finally:
+        response.close()
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
     logger.info("Downloaded OSV archive (%.2f MB)", dest_path.stat().st_size / (1024 * 1024))
     return dest_path

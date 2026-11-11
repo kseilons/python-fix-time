@@ -66,3 +66,32 @@ def test_osv_skips_invalid_package_and_fixed_version_types():
     records = parse_osv_record(data)
     assert len(records) == 1
     assert records[0]['fixed_versions'] == ['1.0']
+
+
+def test_interrupted_osv_download_preserves_existing_archive(tmp_path):
+    destination = tmp_path / 'osv.zip'
+    destination.write_bytes(b'previous archive')
+    response = Mock()
+    response.headers = {}
+    def chunks(**kwargs):
+        yield b'incomplete archive'
+        raise requests.ConnectionError('interrupted')
+    response.iter_content.side_effect = chunks
+    with patch('ttf_pipeline.clients.osv_client.requests.get', return_value=response):
+        with pytest.raises(requests.ConnectionError):
+            download_osv_archive(dest_path=destination)
+    assert destination.read_bytes() == b'previous archive'
+    assert list(tmp_path.iterdir()) == [destination]
+    response.close.assert_called_once()
+
+
+def test_completed_osv_download_replaces_archive(tmp_path):
+    destination = tmp_path / 'osv.zip'
+    response = Mock()
+    response.headers = {'content-length': '6'}
+    response.iter_content.return_value = [b'abc', b'', b'def']
+    with patch('ttf_pipeline.clients.osv_client.requests.get', return_value=response):
+        assert download_osv_archive(dest_path=destination) == destination
+    assert destination.read_bytes() == b'abcdef'
+    assert list(tmp_path.iterdir()) == [destination]
+    response.close.assert_called_once()
