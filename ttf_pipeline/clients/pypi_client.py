@@ -99,7 +99,7 @@ class PyPIClient:
     def load_cached_releases_map(self) -> Dict[str, Dict[str, str]]:
         result: Dict[str, Dict[str, str]] = {}
 
-        for fpath in self.cache_dir.glob("*.json"):
+        for fpath in sorted(self.cache_dir.glob("*.json")):
             pkg_name = canonicalize_name(fpath.stem)
             try:
                 with open(fpath, "r", encoding="utf-8") as f:
@@ -121,7 +121,7 @@ class PyPIClient:
                     if timestamps:
                         ver_map[ver] = min(timestamps)
 
-                result[pkg_name] = ver_map
+                result.setdefault(pkg_name, {}).update(ver_map)
             except Exception:
                 continue
 

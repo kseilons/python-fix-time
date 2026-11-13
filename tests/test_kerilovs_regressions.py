@@ -64,3 +64,10 @@ def test_ttf_accepts_nullable_fixed_versions(tmp_path, fixed, expected):
     else:
         assert result.loc[0, 'matched_fixed_version'] == expected
         assert result.loc[0, 'ttf_days'] == 2.0
+
+
+def test_alias_cache_files_do_not_overwrite_each_other(tmp_path):
+    (tmp_path / 'my-package.json').write_text(json.dumps({'releases': {'1.0': [{'upload_time': '2026-01-01'}]}}))
+    (tmp_path / 'my_package.json').write_text(json.dumps({'releases': {'2.0': [{'upload_time': '2026-01-02'}]}}))
+    client = PyPIClient(cache_dir=tmp_path)
+    assert client.load_cached_releases_map() == {'my-package': {'1.0': '2026-01-01', '2.0': '2026-01-02'}}
