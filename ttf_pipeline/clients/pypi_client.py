@@ -54,6 +54,7 @@ class PyPIClient:
         url = PYPI_API_BASE_URL.format(package=package_name)
 
         for attempt in range(1, self.max_retries + 1):
+            response = None
             try:
                 response = self.session.get(url, timeout=self.timeout)
                 if response.status_code == 404:
@@ -79,6 +80,9 @@ class PyPIClient:
 
             except requests.exceptions.RequestException:
                 time.sleep(1.0 * attempt)
+            finally:
+                if response is not None:
+                    response.close()
 
         return None
 

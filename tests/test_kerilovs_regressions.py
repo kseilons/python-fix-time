@@ -71,3 +71,13 @@ def test_alias_cache_files_do_not_overwrite_each_other(tmp_path):
     (tmp_path / 'my_package.json').write_text(json.dumps({'releases': {'2.0': [{'upload_time': '2026-01-02'}]}}))
     client = PyPIClient(cache_dir=tmp_path)
     assert client.load_cached_releases_map() == {'my-package': {'1.0': '2026-01-01', '2.0': '2026-01-02'}}
+
+
+@pytest.mark.parametrize('status', [200, 404, 503])
+def test_pypi_closes_http_response_on_each_outcome(tmp_path, status):
+    client = PyPIClient(cache_dir=tmp_path, delay=0, max_retries=1)
+    response = Mock(status_code=status)
+    response.json.return_value = {'releases': {}}
+    with patch.object(client.session, 'get', return_value=response), patch('ttf_pipeline.clients.pypi_client.time.sleep'):
+        client.get_package_json('example')
+    response.close.assert_called_once()
