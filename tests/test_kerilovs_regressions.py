@@ -81,3 +81,11 @@ def test_pypi_closes_http_response_on_each_outcome(tmp_path, status):
     with patch.object(client.session, 'get', return_value=response), patch('ttf_pipeline.clients.pypi_client.time.sleep'):
         client.get_package_json('example')
     response.close.assert_called_once()
+
+
+def test_pypi_chooses_earliest_upload_across_timezones(tmp_path):
+    client = PyPIClient(cache_dir=tmp_path)
+    early = '2026-01-01T00:30:00+02:00'
+    later = '2025-12-31T23:00:00Z'
+    client._get_cache_path('example').write_text(json.dumps({'releases': {'1.0': [{'upload_time_iso_8601': later}, {'upload_time_iso_8601': early}]}}))
+    assert client.load_cached_releases_map()['example']['1.0'] == early

@@ -1,5 +1,6 @@
 import json
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -18,6 +19,11 @@ from ttf_pipeline.config import (
 from ttf_pipeline.utils.logging_utils import setup_logger
 
 logger = setup_logger("pypi_client")
+
+
+def _release_timestamp_key(timestamp: str) -> datetime:
+    parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
 
 
 class PyPIClient:
@@ -123,7 +129,7 @@ class PyPIClient:
                             if ts:
                                 timestamps.append(ts)
                     if timestamps:
-                        ver_map[ver] = min(timestamps)
+                        ver_map[ver] = min(timestamps, key=_release_timestamp_key)
 
                 result.setdefault(pkg_name, {}).update(ver_map)
             except Exception:
