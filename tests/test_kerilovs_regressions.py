@@ -89,3 +89,30 @@ def test_pypi_chooses_earliest_upload_across_timezones(tmp_path):
     later = '2025-12-31T23:00:00Z'
     client._get_cache_path('example').write_text(json.dumps({'releases': {'1.0': [{'upload_time_iso_8601': later}, {'upload_time_iso_8601': early}]}}))
     assert client.load_cached_releases_map()['example']['1.0'] == early
+
+
+def test_failed_cache_write_preserves_previous_file(tmp_path):
+    client = PyPIClient(cache_dir=tmp_path, delay=0)
+    destination = client._get_cache_path('example')
+    destination.write_text('previous invalid cache')
+    response = Mock(status_code=200)
+    response.json.return_value = {'releases': {}}
+    def partial_write(data, output):
+        output.write('partial')
+        raise OSError('disk full')
+    with patch.object(client.session, 'get', return_value=response), patch('ttf_pipeline.clients.pypi_client.json.dump', side_effect=partial_write):
+        with pytest.raises(OSError, match='disk full'):
+            client.get_package_json('example')
+    assert destination.read_text() == 'previous invalid cache'
+    assert list(tmp_path.iterdir()) == [destination]
+
+
+def test_successful_cache_write_leaves_valid_json(tmp_path):
+    client = PyPIClient(cache_dir=tmp_path, delay=0)
+    response = Mock(status_code=200)
+    response.json.return_value = {'releases': {'1.0': []}}
+    with patch.object(client.session, 'get', return_value=response):
+        client.get_package_json('example')
+    destination = client._get_cache_path('example')
+    assert json.loads(destination.read_text()) == response.json.return_value
+    assert list(tmp_path.iterdir()) == [destination]

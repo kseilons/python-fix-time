@@ -2,6 +2,7 @@ import json
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
@@ -48,6 +49,18 @@ class PyPIClient:
         safe_name = canonicalize_name(package_name.strip()).replace("/", "_").replace("\\", "_")
         return self.cache_dir / f"{safe_name}.json"
 
+    def _write_cache(self, cache_file: Path, data: Dict[str, Any]) -> None:
+        temporary_path = None
+        try:
+            with NamedTemporaryFile(mode="w", encoding="utf-8", dir=self.cache_dir,
+                                    prefix=cache_file.name + ".", suffix=".tmp", delete=False) as output:
+                temporary_path = Path(output.name)
+                json.dump(data, output)
+            temporary_path.replace(cache_file)
+        finally:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
+
     def get_package_json(self, package_name: str) -> Optional[Dict[str, Any]]:
         cache_file = self._get_cache_path(package_name)
         if cache_file.exists():
@@ -65,8 +78,7 @@ class PyPIClient:
                 response = self.session.get(url, timeout=self.timeout)
                 if response.status_code == 404:
                     payload = {"error": 404, "package": package_name}
-                    with open(cache_file, "w", encoding="utf-8") as f:
-                        json.dump(payload, f)
+                    self._write_cache(cache_file, payload)
                     return payload
 
                 if response.status_code >= 500:
@@ -76,8 +88,7 @@ class PyPIClient:
                 response.raise_for_status()
                 data = response.json()
 
-                with open(cache_file, "w", encoding="utf-8") as f:
-                    json.dump(data, f)
+                self._write_cache(cache_file, data)
 
                 if self.delay > 0:
                     time.sleep(self.delay)
