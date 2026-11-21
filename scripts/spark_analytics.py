@@ -1,5 +1,7 @@
 import time
 import re
+
+from ttf_pipeline.parsers.version_matcher import select_best_fixed_version
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql.types import StructType, StructField, StringType, DoubleType, ArrayType, MapType, IntegerType
@@ -51,18 +53,8 @@ def version_key(v):
 
 
 def match_fix_udf(fixed_vers, pkg_releases):
-    if not fixed_vers or not pkg_releases:
-        return (None, None, len(pkg_releases) if pkg_releases else 0)
-    valid = []
-    for v in fixed_vers:
-        if v in pkg_releases and pkg_releases[v]:
-            is_pre = bool(re.search(r"(a|b|rc|dev|alpha|beta)\d*$", str(v), re.I))
-            valid.append((is_pre, version_key(v), v, pkg_releases[v]))
-    if not valid:
-        return (None, None, len(pkg_releases))
-    valid.sort()
-    _, _, best_v, best_dt = next(iter(valid))
-    return (best_v, best_dt, len(pkg_releases))
+    best_version, best_date = select_best_fixed_version(fixed_vers, pkg_releases)
+    return best_version, best_date, len(pkg_releases) if pkg_releases else 0
 
 
 def parse_cvss_score(vector_str):

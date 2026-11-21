@@ -95,3 +95,12 @@ def test_completed_osv_download_replaces_archive(tmp_path):
     assert destination.read_bytes() == b'abcdef'
     assert list(tmp_path.iterdir()) == [destination]
     response.close.assert_called_once()
+
+
+@pytest.mark.parametrize('fixed,releases,expected', [
+    (['1.0'], {'1.0.0': '2026-01-01'}, ('1.0.0', '2026-01-01', 1)),
+    (['1.0.post1', '1.0'], {'1.0.post1': 'later', '1.0': 'earlier'}, ('1.0', 'earlier', 2)),
+])
+def test_spark_matches_the_shared_version_selector(fixed, releases, expected):
+    from scripts.spark_analytics import match_fix_udf
+    assert match_fix_udf(fixed, releases) == expected
