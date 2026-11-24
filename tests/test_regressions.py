@@ -104,3 +104,14 @@ def test_completed_osv_download_replaces_archive(tmp_path):
 def test_spark_matches_the_shared_version_selector(fixed, releases, expected):
     from scripts.spark_analytics import match_fix_udf
     assert match_fix_udf(fixed, releases) == expected
+
+
+@pytest.mark.parametrize('cached', [[], None, 'invalid'])
+def test_pypi_refetches_non_object_cache(tmp_path, cached):
+    client = PyPIClient(cache_dir=tmp_path, delay=0)
+    client._get_cache_path('example').write_text(json.dumps(cached))
+    response = Mock(status_code=200)
+    response.json.return_value = {'releases': {}}
+    with patch.object(client.session, 'get', return_value=response) as get:
+        assert client.get_package_json('example') == {'releases': {}}
+        get.assert_called_once()
