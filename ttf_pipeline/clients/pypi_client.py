@@ -139,7 +139,7 @@ class PyPIClient:
                     for file_info in files:
                         if isinstance(file_info, dict):
                             ts = file_info.get("upload_time_iso_8601") or file_info.get("upload_time")
-                            if ts:
+                            if isinstance(ts, str) and ts.strip():
                                 timestamps.append(ts)
                     if timestamps:
                         ver_map[ver] = min(timestamps, key=_release_timestamp_key)

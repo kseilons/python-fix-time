@@ -115,3 +115,13 @@ def test_pypi_refetches_non_object_cache(tmp_path, cached):
     with patch.object(client.session, 'get', return_value=response) as get:
         assert client.get_package_json('example') == {'releases': {}}
         get.assert_called_once()
+
+
+def test_pypi_ignores_invalid_upload_timestamps_without_losing_valid_releases(tmp_path):
+    client = PyPIClient(cache_dir=tmp_path)
+    client._get_cache_path('example').write_text(json.dumps({'releases': {
+        '1.0': [{'upload_time': 123}, {'upload_time': '2026-01-02'}, {'upload_time': '2026-01-01'}],
+        '2.0': [{'upload_time': '2026-01-03'}],
+        '3.0': None,
+    }}))
+    assert client.load_cached_releases_map() == {'example': {'1.0': '2026-01-01', '2.0': '2026-01-03'}}
