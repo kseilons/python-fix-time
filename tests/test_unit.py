@@ -6,7 +6,7 @@ import pytest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from scripts.kafka_to_hdfs import webhdfs_mkdirs, webhdfs_upload
+from ttf_pipeline.clients.hdfs_client import webhdfs_mkdirs, webhdfs_upload
 from scripts.spark_analytics import parse_cvss_score, map_cwe_category, version_key, match_fix_udf
 
 
@@ -47,7 +47,7 @@ def test_match_fix_udf_prefers_stable_over_prerelease():
 
 
 def test_webhdfs_mkdirs_success():
-    with patch("scripts.kafka_to_hdfs._http_put", return_value=(200, None, '{"boolean": true}')) as mock_put:
+    with patch("ttf_pipeline.clients.hdfs_client._http_put", return_value=(200, None, '{"boolean": true}')) as mock_put:
         webhdfs_mkdirs("namenode:9870", "/bigdata/raw", user="root", retries=1)
     mock_put.assert_called_once_with(
         "namenode:9870",
@@ -64,7 +64,7 @@ def test_webhdfs_upload_follows_datanode_redirect():
             return 307, "http://datanode:9864/webhdfs/v1/bigdata/raw/vuln_raw_stream.json?op=CREATE&namenoderpcaddress=namenode:9000", ""
         return 201, None, ""
 
-    with patch("scripts.kafka_to_hdfs._http_put", side_effect=fake_put):
+    with patch("ttf_pipeline.clients.hdfs_client._http_put", side_effect=fake_put):
         webhdfs_upload("namenode:9870", "/bigdata/raw/vuln_raw_stream.json", b'{"a": 1}\n', retries=1)
 
     assert len(calls) == 2
@@ -74,6 +74,6 @@ def test_webhdfs_upload_follows_datanode_redirect():
 
 
 def test_webhdfs_upload_raises_without_redirect():
-    with patch("scripts.kafka_to_hdfs._http_put", return_value=(500, None, "Server Error")):
+    with patch("ttf_pipeline.clients.hdfs_client._http_put", return_value=(500, None, "Server Error")):
         with pytest.raises(RuntimeError, match="Ошибка получения редиректа NameNode"):
             webhdfs_upload("namenode:9870", "/bigdata/raw/test.json", b"{}", retries=1)

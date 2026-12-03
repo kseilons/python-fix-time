@@ -1,18 +1,16 @@
 import glob
 import json
-import os
 import pandas as pd
 from scipy import stats
 from elasticsearch import Elasticsearch, helpers
 
-ES_HOST = os.getenv("ES_HOST", "http://elasticsearch:9200")
-INDEX_NAME = os.getenv("ES_INDEX", "pypi-vulnerabilities")
+from ttf_pipeline.config import ES_HOST, ES_INDEX, SPARK_FINAL_JSON_DIR
 
 
 def main():
-    json_files = sorted(glob.glob("data/processed/ttf_spark_final.json/part-*.json"))
+    json_files = sorted(glob.glob(str(SPARK_FINAL_JSON_DIR / "part-*.json")))
     if not json_files:
-        raise FileNotFoundError("Не найден файл результата Spark в data/processed/ttf_spark_final.json/")
+        raise FileNotFoundError(f"Не найден файл результата Spark в {SPARK_FINAL_JSON_DIR}/")
 
     df = pd.concat([pd.read_json(f, lines=True) for f in json_files], ignore_index=True)
     print(f"Загружено записей из витрины Spark: {len(df)}")
@@ -54,15 +52,15 @@ def main():
     # ЗАГРУЗКА В ELASTICSEARCH ДЛЯ ДАШБОРДА KIBANA 
     print("\n--- Загрузка данных в Elasticsearch для визуализации в Kibana ---")
     es = Elasticsearch(ES_HOST)
-    if es.indices.exists(index=INDEX_NAME):
-        es.indices.delete(index=INDEX_NAME)
+    if es.indices.exists(index=ES_INDEX):
+        es.indices.delete(index=ES_INDEX)
 
     records = json.loads(df.to_json(orient="records", date_format="iso"))
-    actions = [{"_index": INDEX_NAME, "_id": f"{r['vuln_id']}_{r['package_name']}", "_source": r} for r in records]
+    actions = [{"_index": ES_INDEX, "_id": f"{r['vuln_id']}_{r['package_name']}", "_source": r} for r in records]
 
     success, _ = helpers.bulk(es, actions, chunk_size=2000)
-    es.indices.refresh(index=INDEX_NAME)
-    print(f"Успешно загружено в Elasticsearch (индекс '{INDEX_NAME}'): {success} документов!")
+    es.indices.refresh(index=ES_INDEX)
+    print(f"Успешно загружено в Elasticsearch (индекс '{ES_INDEX}'): {success} документов!")
 
 
 if __name__ == "__main__":
