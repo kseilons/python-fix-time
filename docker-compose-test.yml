@@ -1,0 +1,13 @@
+services:
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    working_dir: /app
+    volumes:
+      - .:/app
+    environment:
+      - PYTHONPATH=/app
+      - HDFS_NAMENODE=namenode:9870
+      - ES_HOST=http://elasticsearch:9200
+    command: ["pytest", "-v"]

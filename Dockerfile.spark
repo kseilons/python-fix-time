@@ -1,0 +1,10 @@
+FROM apache/spark-py:latest
+
+USER root
+
+WORKDIR /opt/spark/work-dir
+
+ENV PYTHONPATH=/app \
+    PYTHONUNBUFFERED=1
+
+RUN pip install --no-cache-dir numpy

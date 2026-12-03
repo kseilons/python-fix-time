@@ -10,9 +10,7 @@ from pyspark.ml.clustering import KMeans
 from pyspark.ml.regression import RandomForestRegressor
 from pyspark.ml.evaluation import RegressionEvaluator
 
-HDFS_RAW_PATH = "hdfs://namenode:9000/bigdata/raw/vuln_raw_stream.json"
-HDFS_OUT_PATH = "hdfs://namenode:9000/bigdata/processed/ttf_spark_final.parquet"
-LOCAL_OUT_JSON = "file:///app/data/processed/ttf_spark_final.json"
+from ttf_pipeline.config import HDFS_OUT_PATH, HDFS_RAW_PATH, LOCAL_OUT_JSON, SPARK_DEFAULT_FS
 
 CWE_CATEGORIES = {
     "CWE-79": "XSS (Межсайтовый скриптинг)",
@@ -86,7 +84,7 @@ def main():
     t0 = time.time()
     spark = (
         SparkSession.builder.appName("PyPI-Vulnerability-Lifecycle-Analytics")
-        .config("spark.hadoop.fs.defaultFS", "hdfs://namenode:9000")
+        .config("spark.hadoop.fs.defaultFS", SPARK_DEFAULT_FS)
         .getOrCreate()
     )
     spark.sparkContext.setLogLevel("ERROR")
