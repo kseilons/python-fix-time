@@ -28,7 +28,8 @@ python-fix-time/
 ├── docker-compose-test.yml         # Конфигурация запуска тестов
 ├── Dockerfile                      # Образ Python-приложения
 ├── Dockerfile.spark                # Образ Apache Spark с numpy
-├── run_pipeline.sh                 # Сборка образов и запуск полного конвейера
+├── setup_env.sh                    # Сборка образов и запуск сервисов кластера
+├── run_pipeline.sh                 # Запуск полного конвейера
 ├── kibana_dashboard.ndjson         # Конфигурация дашборда Kibana
 ├── requirements.txt
 └── README.md
@@ -52,10 +53,13 @@ jupyter notebook notebooks/data_exploration.ipynb
 
 Проект полностью контейнеризирован и не требует локальной установки Python или `.venv`.
 
-#### Вариант 1: Через shell-скрипт
+#### Вариант 1: Через shell-скрипты
 
 ```bash
-# Сборка образов, запуск кластера и прогон всего конвейера
+# Сборка Docker-образов и запуск кластера (на Windows запускать из Git Bash)
+bash setup_env.sh
+
+# Запуск конвейера обработки данных
 bash run_pipeline.sh
 ```
 
