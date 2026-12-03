@@ -1,3 +1,4 @@
+import os
 import time
 import re
 from pyspark.sql import SparkSession
@@ -8,9 +9,10 @@ from pyspark.ml.clustering import KMeans
 from pyspark.ml.regression import RandomForestRegressor
 from pyspark.ml.evaluation import RegressionEvaluator
 
-HDFS_RAW_PATH = "hdfs://namenode:9000/bigdata/raw/vuln_raw_stream.json"
-HDFS_OUT_PATH = "hdfs://namenode:9000/bigdata/processed/ttf_spark_final.parquet"
-LOCAL_OUT_JSON = "file:///app/data/processed/ttf_spark_final.json"
+HDFS_RAW_PATH = os.getenv("HDFS_RAW_PATH", "hdfs://namenode:9000/bigdata/raw/vuln_raw_stream.json")
+HDFS_OUT_PATH = os.getenv("HDFS_OUT_PATH", "hdfs://namenode:9000/bigdata/processed/ttf_spark_final.parquet")
+LOCAL_OUT_JSON = os.getenv("LOCAL_OUT_JSON", "file:///app/data/processed/ttf_spark_final.json")
+SPARK_DEFAULT_FS = os.getenv("SPARK_DEFAULT_FS", "hdfs://namenode:9000")
 
 CWE_CATEGORIES = {
     "CWE-79": "XSS (Межсайтовый скриптинг)",
@@ -94,7 +96,7 @@ def main():
     t0 = time.time()
     spark = (
         SparkSession.builder.appName("PyPI-Vulnerability-Lifecycle-Analytics")
-        .config("spark.hadoop.fs.defaultFS", "hdfs://namenode:9000")
+        .config("spark.hadoop.fs.defaultFS", SPARK_DEFAULT_FS)
         .getOrCreate()
     )
     spark.sparkContext.setLogLevel("ERROR")

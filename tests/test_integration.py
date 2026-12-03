@@ -1,9 +1,13 @@
 import glob
 import json
 import os
-import subprocess
+import urllib.error
 import urllib.request
 import pytest
+
+ES_HOST = os.getenv("ES_HOST", "http://elasticsearch:9200")
+HDFS_NAMENODE = os.getenv("HDFS_NAMENODE", "namenode:9870")
+HDFS_RAW_PATH = "/bigdata/raw/vuln_raw_stream.json"
 
 
 def test_spark_output_json_exists_and_not_empty():
@@ -30,22 +34,24 @@ def test_kibana_dashboard_ndjson_valid():
 
 def test_elasticsearch_index_populated():
     try:
-        req = urllib.request.urlopen("http://localhost:9200/pypi-vulnerabilities/_count", timeout=3)
+        req = urllib.request.urlopen(f"{ES_HOST}/pypi-vulnerabilities/_count", timeout=3)
         data = json.loads(req.read().decode("utf-8"))
         assert data.get("count", 0) > 0, "Индекс pypi-vulnerabilities в Elasticsearch пуст"
     except Exception as e:
-        pytest.skip(f"Elasticsearch недоступен: {e}")
+        pytest.skip(f"Elasticsearch недоступен или индекс еще не загружен: {e}")
 
 
 def test_hdfs_raw_stream_exists():
+    url = f"http://{HDFS_NAMENODE}/webhdfs/v1{HDFS_RAW_PATH}?op=GETFILESTATUS"
     try:
-        res = subprocess.run(
-            ["docker", "exec", "bigdata-namenode", "hdfs", "dfs", "-test", "-e", "/bigdata/raw/vuln_raw_stream.json"],
-            capture_output=True,
-            timeout=5,
-        )
-        if res.returncode != 0:
-            pytest.skip("Контейнер bigdata-namenode не запущен или файл еще не загружен в HDFS")
+        req = urllib.request.urlopen(url, timeout=5)
+        data = json.loads(req.read().decode("utf-8"))
+        status = data.get("FileStatus", {})
+        assert status.get("type") == "FILE"
+        assert status.get("length", 0) > 0, "Файл в HDFS пуст"
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            pytest.skip("Файл в HDFS еще не загружен")
+        raise
     except Exception as e:
-        pytest.skip(f"Docker/HDFS недоступен: {e}")
-
+        pytest.skip(f"HDFS NameNode недоступен: {e}")

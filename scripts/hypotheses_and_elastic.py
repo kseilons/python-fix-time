@@ -1,19 +1,20 @@
 import glob
 import json
+import os
 import pandas as pd
 from scipy import stats
 from elasticsearch import Elasticsearch, helpers
 
-ES_HOST = "http://localhost:9200"
-INDEX_NAME = "pypi-vulnerabilities"
+ES_HOST = os.getenv("ES_HOST", "http://elasticsearch:9200")
+INDEX_NAME = os.getenv("ES_INDEX", "pypi-vulnerabilities")
 
 
 def main():
-    json_files = glob.glob("data/processed/ttf_spark_final.json/part-*.json")
+    json_files = sorted(glob.glob("data/processed/ttf_spark_final.json/part-*.json"))
     if not json_files:
         raise FileNotFoundError("Не найден файл результата Spark в data/processed/ttf_spark_final.json/")
 
-    df = pd.read_json(json_files[0], lines=True)
+    df = pd.concat([pd.read_json(f, lines=True) for f in json_files], ignore_index=True)
     print(f"Загружено записей из витрины Spark: {len(df)}")
 
     # ЗАДАЧА 5: Проверка статистических гипотез 

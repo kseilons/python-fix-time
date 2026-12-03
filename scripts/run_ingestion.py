@@ -1,19 +1,20 @@
 import json
 import os
 import time
-import pandas as pd
-from kafka import KafkaProducer, KafkaConsumer
-from hdfs import InsecureClient
+from kafka import KafkaProducer
 
+from scripts.kafka_to_hdfs import consume_and_upload_to_hdfs
 from ttf_pipeline.clients.osv_client import download_osv_archive, extract_osv_archive
-from ttf_pipeline.parsers.osv_parser import parse_osv_directory
 from ttf_pipeline.clients.pypi_client import PyPIClient
 from ttf_pipeline.config import DATA_RAW_DIR, OSV_PARQUET_PATH, OSV_RAW_DIR, OSV_ZIP_PATH
+from ttf_pipeline.parsers.osv_parser import parse_osv_directory
 
-KAFKA_BROKER = "localhost:9092"
-KAFKA_TOPIC = "vuln-raw-stream"
-HDFS_URL = "http://localhost:9870"
-HDFS_DIR = "/bigdata/raw"
+KAFKA_BROKER = os.getenv("KAFKA_BROKER", "kafka:29092")
+KAFKA_TOPIC = os.getenv("KAFKA_TOPIC", "vuln-raw-stream")
+HDFS_NAMENODE = os.getenv("HDFS_NAMENODE", "namenode:9870")
+HDFS_DIR = os.getenv("HDFS_DIR", "/bigdata/raw")
+HDFS_FILE_PATH = f"{HDFS_DIR}/vuln_raw_stream.json"
+HDFS_USER = os.getenv("HDFS_USER", "root")
 
 
 def get_dir_size_mb(path):
@@ -57,10 +58,12 @@ def main():
     metrics.append(("2. Сбор метаданных PyPI API", len(pypi_cache), pypi_size, t_pypi))
 
     # 3. Отправка потока данных в Apache Kafka (Producer)
-    print("\n--- [3/4] Потоковая отправка в Apache Kafka ---")
+    print(f"\n--- [3/4] Потоковая отправка в Apache Kafka ({KAFKA_BROKER}) ---")
     t0 = time.time()
     producer = KafkaProducer(
         bootstrap_servers=KAFKA_BROKER,
+        retries=5,
+        max_request_size=10 * 1024 * 1024,
         value_serializer=lambda v: json.dumps(v, default=str).encode("utf-8"),
     )
 
@@ -78,37 +81,22 @@ def main():
     total_raw_size = osv_size + pypi_size
     metrics.append(("3. Отправка в Kafka (Producer)", sent_count, total_raw_size, t_kafka_pub))
 
-    # 4. Чтение из Kafka (Consumer) и сохранение в Hadoop HDFS
-    print("\n--- [4/4] Выгрузка из Kafka в Hadoop HDFS ---")
+    # 4. Чтение из Kafka (Consumer) и прямая выгрузка в Hadoop HDFS по WebHDFS
+    print(f"\n--- [4/4] Выгрузка из Kafka в Hadoop HDFS ({HDFS_NAMENODE}{HDFS_FILE_PATH}) ---")
     t0 = time.time()
-    consumer = KafkaConsumer(
-        KAFKA_TOPIC,
-        bootstrap_servers=KAFKA_BROKER,
-        auto_offset_reset="earliest",
-        enable_auto_commit=True,
-        consumer_timeout_ms=5000,
-        value_deserializer=lambda m: json.loads(m.decode("utf-8")),
+    consumed_count, payload_bytes = consume_and_upload_to_hdfs(
+        kafka_broker=KAFKA_BROKER,
+        kafka_topic=KAFKA_TOPIC,
+        hdfs_namenode=HDFS_NAMENODE,
+        hdfs_dir=HDFS_DIR,
+        hdfs_file_path=HDFS_FILE_PATH,
+        hdfs_user=HDFS_USER,
     )
-
-    consumed_records = [msg.value for msg in consumer]
-    consumer.close()
-
-    local_dump = DATA_RAW_DIR / "kafka_stream_dump.jsonl"
-    with open(local_dump, "w", encoding="utf-8") as f:
-        for rec in consumed_records:
-            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-
-    dump_size_mb = os.path.getsize(local_dump) / (1024 * 1024)
-
-    # Загружаем файл в HDFS через контейнер namenode (избегаем проблем DNS Docker на Windows)
-    os.system(f'docker cp "{local_dump}" bigdata-namenode:/tmp/vuln_raw_stream.json')
-    os.system(f'docker exec bigdata-namenode hdfs dfs -mkdir -p {HDFS_DIR}')
-    os.system(f'docker exec bigdata-namenode hdfs dfs -put -f /tmp/vuln_raw_stream.json {HDFS_DIR}/vuln_raw_stream.json')
-
+    dump_size_mb = payload_bytes / (1024 * 1024)
     t_hdfs = time.time() - t0
-    metrics.append(("4. Запись из Kafka в HDFS", len(consumed_records), dump_size_mb, t_hdfs))
+    metrics.append(("4. Запись из Kafka в HDFS", consumed_count, dump_size_mb, t_hdfs))
 
-    # Вывод итоговой таблицы замеров 
+    # Вывод итоговой таблицы замеров
     print("\n" + "=" * 75)
     print(f"{'Этап конвейера':<32} | {'Записей':<8} | {'Объем (МБ)':<10} | {'Время (с)':<9} | {'Скор. (МБ/с)'}")
     print("-" * 75)
@@ -116,6 +104,7 @@ def main():
         speed = sz / tm if tm > 0 else 0
         print(f"{name:<32} | {cnt:<8} | {sz:<10.2f} | {tm:<9.2f} | {speed:.2f}")
     print("=" * 75)
+
 
 if __name__ == "__main__":
     main()
