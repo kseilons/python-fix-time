@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
 set -e
 
-echo " Сборка образов и подготовка инфраструктуры (Kafka, HDFS, Elasticsearch, Kibana)"
-echo "================================================================="
-docker compose --profile pipeline build
-docker compose up -d --wait
-
 echo " Этап 1: Сбор данных (OSV + PyPI), потоковая передача в Kafka и HDFS"
 echo "================================================================="
 docker compose run --rm --no-deps ingestion
