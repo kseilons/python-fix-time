@@ -1,16 +1,19 @@
+from __future__ import annotations
+
 import http.client
 import json
-import os
 import time
 import urllib.parse
 from kafka import KafkaConsumer
 
-KAFKA_BROKER = os.getenv("KAFKA_BROKER", "kafka:29092")
-KAFKA_TOPIC = os.getenv("KAFKA_TOPIC", "vuln-raw-stream")
-HDFS_NAMENODE = os.getenv("HDFS_NAMENODE", "namenode:9870")
-HDFS_DIR = os.getenv("HDFS_DIR", "/bigdata/raw")
-HDFS_FILE_PATH = f"{HDFS_DIR}/vuln_raw_stream.json"
-HDFS_USER = os.getenv("HDFS_USER", "root")
+from ttf_pipeline.config import (
+    HDFS_DIR,
+    HDFS_NAMENODE,
+    HDFS_RAW_FILE_PATH,
+    HDFS_USER,
+    KAFKA_BROKER,
+    KAFKA_TOPIC,
+)
 
 
 def _http_put(
@@ -101,7 +104,7 @@ def consume_and_upload_to_hdfs(
     kafka_topic: str = KAFKA_TOPIC,
     hdfs_namenode: str = HDFS_NAMENODE,
     hdfs_dir: str = HDFS_DIR,
-    hdfs_file_path: str = HDFS_FILE_PATH,
+    hdfs_file_path: str = HDFS_RAW_FILE_PATH,
     hdfs_user: str = HDFS_USER,
 ) -> tuple[int, int]:
     """Consume records from Kafka and upload them as JSONL to HDFS via WebHDFS."""
@@ -125,18 +128,3 @@ def consume_and_upload_to_hdfs(
     webhdfs_mkdirs(hdfs_namenode, hdfs_dir, user=hdfs_user)
     webhdfs_upload(hdfs_namenode, hdfs_file_path, payload, user=hdfs_user)
     return len(lines), len(payload)
-
-
-def main() -> None:
-    """Consume vulnerability records from Kafka and stream them directly into HDFS."""
-    print(f"\n--- Выгрузка из Kafka ({KAFKA_BROKER}) в HDFS ({HDFS_NAMENODE}{HDFS_FILE_PATH}) ---")
-    t0 = time.time()
-    count, payload_bytes = consume_and_upload_to_hdfs()
-    elapsed = time.time() - t0
-    size_mb = payload_bytes / (1024 * 1024)
-    speed = size_mb / elapsed if elapsed > 0 else 0.0
-    print(f"Успешно записано в HDFS: {count} записей ({size_mb:.2f} МБ) за {elapsed:.2f} с ({speed:.2f} МБ/с)")
-
-
-if __name__ == "__main__":
-    main()

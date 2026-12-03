@@ -3,18 +3,22 @@ import os
 import time
 from kafka import KafkaProducer
 
-from scripts.kafka_to_hdfs import consume_and_upload_to_hdfs
+from ttf_pipeline.clients.hdfs_client import consume_and_upload_to_hdfs
 from ttf_pipeline.clients.osv_client import download_osv_archive, extract_osv_archive
 from ttf_pipeline.clients.pypi_client import PyPIClient
-from ttf_pipeline.config import DATA_RAW_DIR, OSV_PARQUET_PATH, OSV_RAW_DIR, OSV_ZIP_PATH
+from ttf_pipeline.config import (
+    DATA_RAW_DIR,
+    HDFS_DIR,
+    HDFS_NAMENODE,
+    HDFS_RAW_FILE_PATH,
+    HDFS_USER,
+    KAFKA_BROKER,
+    KAFKA_TOPIC,
+    OSV_PARQUET_PATH,
+    OSV_RAW_DIR,
+    OSV_ZIP_PATH,
+)
 from ttf_pipeline.parsers.osv_parser import parse_osv_directory
-
-KAFKA_BROKER = os.getenv("KAFKA_BROKER", "kafka:29092")
-KAFKA_TOPIC = os.getenv("KAFKA_TOPIC", "vuln-raw-stream")
-HDFS_NAMENODE = os.getenv("HDFS_NAMENODE", "namenode:9870")
-HDFS_DIR = os.getenv("HDFS_DIR", "/bigdata/raw")
-HDFS_FILE_PATH = f"{HDFS_DIR}/vuln_raw_stream.json"
-HDFS_USER = os.getenv("HDFS_USER", "root")
 
 
 def get_dir_size_mb(path):
@@ -82,14 +86,14 @@ def main():
     metrics.append(("3. Отправка в Kafka (Producer)", sent_count, total_raw_size, t_kafka_pub))
 
     # 4. Чтение из Kafka (Consumer) и прямая выгрузка в Hadoop HDFS по WebHDFS
-    print(f"\n--- [4/4] Выгрузка из Kafka в Hadoop HDFS ({HDFS_NAMENODE}{HDFS_FILE_PATH}) ---")
+    print(f"\n--- [4/4] Выгрузка из Kafka в Hadoop HDFS ({HDFS_NAMENODE}{HDFS_RAW_FILE_PATH}) ---")
     t0 = time.time()
     consumed_count, payload_bytes = consume_and_upload_to_hdfs(
         kafka_broker=KAFKA_BROKER,
         kafka_topic=KAFKA_TOPIC,
         hdfs_namenode=HDFS_NAMENODE,
         hdfs_dir=HDFS_DIR,
-        hdfs_file_path=HDFS_FILE_PATH,
+        hdfs_file_path=HDFS_RAW_FILE_PATH,
         hdfs_user=HDFS_USER,
     )
     dump_size_mb = payload_bytes / (1024 * 1024)

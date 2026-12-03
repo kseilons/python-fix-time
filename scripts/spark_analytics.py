@@ -1,4 +1,3 @@
-import os
 import time
 import re
 from pyspark.sql import SparkSession
@@ -9,10 +8,7 @@ from pyspark.ml.clustering import KMeans
 from pyspark.ml.regression import RandomForestRegressor
 from pyspark.ml.evaluation import RegressionEvaluator
 
-HDFS_RAW_PATH = os.getenv("HDFS_RAW_PATH", "hdfs://namenode:9000/bigdata/raw/vuln_raw_stream.json")
-HDFS_OUT_PATH = os.getenv("HDFS_OUT_PATH", "hdfs://namenode:9000/bigdata/processed/ttf_spark_final.parquet")
-LOCAL_OUT_JSON = os.getenv("LOCAL_OUT_JSON", "file:///app/data/processed/ttf_spark_final.json")
-SPARK_DEFAULT_FS = os.getenv("SPARK_DEFAULT_FS", "hdfs://namenode:9000")
+from ttf_pipeline.config import HDFS_OUT_PATH, HDFS_RAW_PATH, LOCAL_OUT_JSON, SPARK_DEFAULT_FS
 
 CWE_CATEGORIES = {
     "CWE-79": "XSS (Межсайтовый скриптинг)",
