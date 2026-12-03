@@ -24,9 +24,11 @@ python-fix-time/
 │   ├── fetch_osv.py                # Скачивание и парсинг дампа OSV
 │   ├── fetch_pypi.py               # Сбор дат релизов из PyPI API
 │   └── build_dataset.py            # Расчет TTF и сборка датасета
-├── docker-compose.yml              # Конфигурация контейнеров кластера
-├── setup_env.sh                    # Установка зависимостей и подготовка окружения
-├── run_pipeline.sh                 # Запуск полного конвейера
+├── docker-compose.yml              # Конфигурация кластера и конвейера
+├── docker-compose-test.yml         # Конфигурация запуска тестов
+├── Dockerfile                      # Образ Python-приложения
+├── Dockerfile.spark                # Образ Apache Spark с numpy
+├── run_pipeline.sh                 # Сборка образов и запуск полного конвейера
 ├── kibana_dashboard.ndjson         # Конфигурация дашборда Kibana
 ├── requirements.txt
 └── README.md
@@ -46,14 +48,31 @@ python build_dataset.py
 jupyter notebook notebooks/data_exploration.ipynb
 ```
 
-### Запуск распределенного конвейера 
+### Запуск распределенного конвейера (Docker Compose)
+
+Проект полностью контейнеризирован и не требует локальной установки Python или `.venv`.
+
+#### Вариант 1: Через shell-скрипт
 
 ```bash
-# Подготовка окружения и запуск контейнеров
-bash setup_env.sh
-
-# Запуск конвейера обработки данных
+# Сборка образов, запуск кластера и прогон всего конвейера
 bash run_pipeline.sh
+```
+
+#### Вариант 2: Через `docker compose`
+
+```bash
+# 1. Сборка образов и запуск кластера (Kafka, HDFS, Elasticsearch, Kibana)
+docker compose --profile pipeline build
+docker compose up -d --wait
+
+# 2. Последовательный запуск этапов конвейера (или в фоне: docker compose --profile pipeline up -d)
+docker compose run --rm --no-deps ingestion
+docker compose run --rm --no-deps spark-analytics
+docker compose run --rm --no-deps hypotheses-elastic
+
+# 3. Запуск тестов
+docker compose -f docker-compose-test.yml run --rm tests
 ```
 
 ### Импорт дашборда в Kibana

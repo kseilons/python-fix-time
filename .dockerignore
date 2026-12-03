@@ -1,0 +1,13 @@
+.git/
+.gitignore
+.idea/
+.pytest_cache/
+.venv/
+venv/
+ENV/
+env/
+__pycache__/
+*.py[cod]
+*.zip
+*.log
+data/
